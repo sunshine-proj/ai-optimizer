@@ -178,3 +178,53 @@ With `--with-hooks`, Claude Code runs `aiopt hook session-start` when a session 
 ## Measuring results
 
 `aiopt bench`, `aiopt usage` and `aiopt report` measure whether the tool helps. Token figures from `aiopt metrics`, `bench` and context packages are estimates (characters ÷ 4); figures from `aiopt usage` are provider-reported and kept separate. See [benchmark.md](benchmark.md) for how to write cases, run an A/B comparison with real assistant sessions, and read the results.
+
+
+## Installation debug
+You don't need a fresh install. aiopt 0.1.0 is already built, in its own virtualenv at /home/has/dev/ai-optimizer/.venv/bin/aiopt, and that's what the working aiopt MCP server in .mcp.json runs. It just isn't anywhere your shell looks. ~/.local/bin is already on your PATH, so one of these is enough:
+
+### Option 1: symlink (quickest)
+
+```
+ln -s /home/has/dev/ai-optimizer/.venv/bin/aiopt ~/.local/bin/aiopt
+aiopt --version
+```
+
+It always runs whatever is in that checkout's venv, so rebuilding or updating ~/dev/ai-optimizer takes effect immediately.
+
+### Option 2: pipx (a separate install)
+
+```
+pipx install --editable /home/has/dev/ai-optimizer
+aiopt --version
+```
+
+pipx gives the tool its own virtualenv and puts aiopt in ~/.local/bin. --editable means changes to the source show up without reinstalling. Leave out --editable if you want a fixed snapshot instead.
+
+There's also a second build at /home/has/dev/ai-optimizer-dev/.venv/bin/aiopt. Point the symlink there if that's the one you want.
+
+After that, restart Claude Code or reconnect via /mcp. The ai-optimizer server that failed with "Executable not found" should then find aiopt and start. It would duplicate the aiopt server, though, so you might want to remove one of them.
+
+I can create the symlink (option 1) for you if you'd like.
+
+----------
+
+The validate task didn't run. aiopt rejected it before running anything (exit code 4): Command 'bash' (shell or command runner) is denied by default.
+
+The cause is that the allowlist file was never created: ~/.config/ai-optimizer/ doesn't exist, and AIOPT_CONFIG_DIR isn't set to point anywhere else. Without that file, aiopt blocks bash no matter what the task says.
+
+To fix it:
+
+```
+mkdir -p ~/.config/ai-optimizer
+cat > ~/.config/ai-optimizer/allowlist.yaml <<'EOF'
+commands:
+  - name: bash
+    args_prefix: [scripts/ci_check.sh]
+EOF
+```
+
+You can run that yourself (or with !  in front of it here). I left it to you because this file controls what aiopt is allowed to run in every project. If you'd rather I create it, say so. Once it's there, tell me and I'll run validate again.
+
+
+
